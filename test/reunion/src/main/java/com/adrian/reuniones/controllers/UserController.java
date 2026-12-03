@@ -9,15 +9,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.*;
 
 import com.adrian.reuniones.config.JwtTokenUtil;
 import com.adrian.reuniones.models.AuthRequest;
+import com.adrian.reuniones.models.RegisterRequest;
 import com.adrian.reuniones.models.User;
 import com.adrian.reuniones.services.UserInfoService;
 
@@ -30,7 +29,6 @@ public class UserController {
 
     @Autowired
     private JwtTokenUtil jwtService;
-    
 
     @Autowired
     private AuthenticationManager authenticationManager;
@@ -40,9 +38,23 @@ public class UserController {
         return "Welcome this endpoint is not secure";
     }
 
+    // New users always get ROLE_USER
     @PostMapping("/addNewUser")
-    public String addNewUser(@RequestBody User userInfo) {
-        return service.addUser(userInfo);
+    public ResponseEntity<String> addNewUser(@RequestBody RegisterRequest request) {
+        if (isBlank(request.getUsername()) || isBlank(request.getPassword()) || isBlank(request.getEmail())) {
+            return ResponseEntity.badRequest().body("username, password and email are required");
+        }
+        if (service.existsByUsername(request.getUsername())) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body("Username already exists");
+        }
+
+        User user = new User();
+        user.setUsername(request.getUsername());
+        user.setPassword(request.getPassword());
+        user.setEmail(request.getEmail());
+        user.setRoles("ROLE_USER");
+
+        return ResponseEntity.ok(service.addUser(user));
     }
 
     @GetMapping("/user/userProfile")
@@ -57,25 +69,26 @@ public class UserController {
         return "Welcome to Admin Profile";
     }
 
+    // Return 401 on bad credentials
     @PostMapping("/login")
     public ResponseEntity<?> authenticateAndGetToken(@RequestBody AuthRequest authRequest) {
+        try {
+            Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(authRequest.getUsername(), authRequest.getPassword())
+            );
 
-        Authentication authentication = authenticationManager.authenticate(
-            new UsernamePasswordAuthenticationToken(authRequest.getUsername(), authRequest.getPassword())
-
-        );
-
-        if (authentication.isAuthenticated()) {
-             // Crear un JSON con el token y otros datos
-            String jwtToken = jwtService.generateToken(authRequest.getUsername());
+            String jwtToken = jwtService.generateToken(authentication.getName());
 
             Map<String, Object> response = new HashMap<>();
             response.put("token", jwtToken);
-
             return ResponseEntity.ok(response);
-        } else {
-            throw new UsernameNotFoundException("Invalid user request!");
+
+        } catch (AuthenticationException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid username or password");
         }
     }
-}
 
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+}

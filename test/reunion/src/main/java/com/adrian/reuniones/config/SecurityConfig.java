@@ -4,6 +4,7 @@ package com.adrian.reuniones.config;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -23,8 +24,6 @@ import org.springframework.web.filter.CorsFilter;
 
 import com.adrian.reuniones.Jwt.JwtAuthFilter;
 import com.adrian.reuniones.services.UserInfoService;
-
-import jakarta.servlet.http.HttpServletResponse;
 
 import java.util.List;
 
@@ -53,21 +52,25 @@ public class SecurityConfig {
             config.setAllowCredentials(true);
             return config;
         })).authorizeHttpRequests(request -> request
-                .requestMatchers(  "/api/**", "/api/rest/**").hasAnyAuthority("ROLE_USER", "ROLE_ADMIN")
-                .requestMatchers("/auth/user/**").hasAnyAuthority("ROLE_USER", "ROLE_ADMIN")
+                .requestMatchers("/error").permitAll()
                 .requestMatchers("/login").permitAll()
-                .requestMatchers("/auth/welcome", "/auth/addNewUser", "/auth/login").permitAll()    
+                .requestMatchers("/auth/welcome", "/auth/addNewUser", "/auth/login").permitAll()
                 .requestMatchers("/auth/admin/**").hasAuthority("ROLE_ADMIN")
+                .requestMatchers("/auth/user/**").hasAnyAuthority("ROLE_USER", "ROLE_ADMIN")
+                // USER can only read, ADMIN can write
+                .requestMatchers(HttpMethod.GET, "/api/**").hasAnyAuthority("ROLE_USER", "ROLE_ADMIN")
+                .requestMatchers("/api/**").hasAuthority("ROLE_ADMIN")
         		.anyRequest().authenticated())
+				// No CSRF needed: stateless API with Bearer tokens
 				.csrf(csrf -> csrf.disable())
-                
+
                 .sessionManagement(sess -> sess
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS) // No sessions
             )
 
             .authenticationProvider(authenticationProvider()) // Custom authentication provider
             .addFilterBefore(JwtAuthFilter, UsernamePasswordAuthenticationFilter.class); // Add JWT filter
-  
+
         return http.build();
     }
 
@@ -100,5 +103,5 @@ public class SecurityConfig {
         source.registerCorsConfiguration("/**", config);
         return new CorsFilter(source);
     }
-    
+
 }

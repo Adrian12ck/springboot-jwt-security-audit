@@ -5,6 +5,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 
@@ -17,8 +18,13 @@ import java.util.function.Function;
 @Component
 public class JwtTokenUtil {
 
-    // Replace this with a secure key in a real application, ideally fetched from environment variables
-    public static final String SECRET = "5367566B59703373367639792F423F4528482B4D6251655468576D5A71347437";
+    // Secret comes from the JWT_SECRET env variable
+    private final Key signKey;
+
+    public JwtTokenUtil(@Value("${jwt.secret}") String secret) {
+        byte[] keyBytes = Decoders.BASE64.decode(secret);
+        this.signKey = Keys.hmacShaKeyFor(keyBytes);
+    }
 
     // Generate token with given user name
     public String generateToken(String userName) {
@@ -33,14 +39,8 @@ public class JwtTokenUtil {
                 .setSubject(userName)
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis() + 1000 * 60 * 30)) // Token valid for 30 minutes
-                .signWith(getSignKey(), SignatureAlgorithm.HS256)
+                .signWith(signKey, SignatureAlgorithm.HS256)
                 .compact();
-    }
-
-    // Get the signing key for JWT token
-    private Key getSignKey() {
-        byte[] keyBytes = Decoders.BASE64.decode(SECRET);
-        return Keys.hmacShaKeyFor(keyBytes);
     }
 
     // Extract the username from the token
@@ -62,7 +62,7 @@ public class JwtTokenUtil {
     // Extract all claims from the token
     private Claims extractAllClaims(String token) {
         return Jwts.parser()
-                .setSigningKey(getSignKey())
+                .setSigningKey(signKey)
                 .build()
                 .parseClaimsJws(token)
                 .getBody();
@@ -76,7 +76,6 @@ public class JwtTokenUtil {
     // Validate the token against user details and expiration
     public Boolean validateToken(String token, UserDetails userDetails) {
         final String username = extractUsername(token);
-        
         return (username.equals(userDetails.getUsername()) && !isTokenExpired(token));
     }
 }

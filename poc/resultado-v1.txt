@@ -1,0 +1,160 @@
+
+==================================================
+BASE: usuario normal (pepe2) -> registro, login y acceso a zona admin (debe ser 403)
+==================================================
+HTTP/1.1 200 
+HTTP/1.1 403 
+
+==================================================
+HALLAZGO 1a: registro enviando el rol de administrador
+==================================================
+HTTP/1.1 200 
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+X-Content-Type-Options: nosniff
+X-XSS-Protection: 0
+Cache-Control: no-cache, no-store, max-age=0, must-revalidate
+Pragma: no-cache
+Expires: 0
+X-Frame-Options: DENY
+Content-Type: text/plain;charset=UTF-8
+Content-Length: 23
+Date: Thu, 03 Dec 2026 11:59:17 GMT
+
+User Added Successfully
+--> acceso a zona admin con el usuario hacker:
+HTTP/1.1 200 
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+X-Content-Type-Options: nosniff
+X-XSS-Protection: 0
+Cache-Control: no-cache, no-store, max-age=0, must-revalidate
+Pragma: no-cache
+Expires: 0
+X-Frame-Options: DENY
+Content-Type: text/plain;charset=UTF-8
+Content-Length: 24
+Date: Thu, 03 Dec 2026 11:59:17 GMT
+
+Welcome to Admin Profile
+
+==================================================
+HALLAZGO 1b: registro con el id del admin (2001) -> sobrescribir su cuenta
+==================================================
+HTTP/1.1 200 
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+X-Content-Type-Options: nosniff
+X-XSS-Protection: 0
+Cache-Control: no-cache, no-store, max-age=0, must-revalidate
+Pragma: no-cache
+Expires: 0
+X-Frame-Options: DENY
+Content-Type: text/plain;charset=UTF-8
+Content-Length: 23
+Date: Thu, 03 Dec 2026 11:59:18 GMT
+
+User Added Successfully
+--> login como admin con la contraseña que acabamos de poner:
+HTTP/1.1 200 
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+X-Content-Type-Options: nosniff
+X-XSS-Protection: 0
+Cache-Control: no-cache, no-store, max-age=0, must-revalidate
+Pragma: no-cache
+Expires: 0
+X-Frame-Options: DENY
+Content-Type: application/json
+Transfer-Encoding: chunked
+Date: Thu, 03 Dec 2026 11:59:18 GMT
+
+{"token":"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiIsImlhdCI6MTc5NjI5OTE1OCwiZXhwIjoxNzk2MzAwOTU4fQ.LtHc6OUFpBfy_FGtXTskXEMXtUyEiKflpg6ndkZfRDA"}
+
+==================================================
+HALLAZGO 2: token falsificado con el secreto publicado en GitHub (sin contraseña)
+==================================================
+Token falsificado: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiIsImlhdCI6MTc5NjI5OTE1OCwiZXhwIjoxNzk2MzAwOTU4fQ.LtHc6OUFpBfy_FGtXTskXEMXtUyEiKflpg6ndkZfRDA
+HTTP/1.1 200 
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+X-Content-Type-Options: nosniff
+X-XSS-Protection: 0
+Cache-Control: no-cache, no-store, max-age=0, must-revalidate
+Pragma: no-cache
+Expires: 0
+X-Frame-Options: DENY
+Content-Type: text/plain;charset=UTF-8
+Content-Length: 24
+Date: Thu, 03 Dec 2026 11:59:18 GMT
+
+Welcome to Admin Profile
+
+==================================================
+HALLAZGO 3: listado de usuarios (con hashes) expuesto por Spring Data REST
+==================================================
+HTTP/1.1 200 
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+X-Content-Type-Options: nosniff
+X-XSS-Protection: 0
+Cache-Control: no-cache, no-store, max-age=0, must-revalidate
+Pragma: no-cache
+Expires: 0
+X-Frame-Options: DENY
+Content-Type: application/hal+json
+Transfer-Encoding: chunked
+Date: Thu, 03 Dec 2026 11:59:18 GMT
+
+{
+  "_embedded" : {
+    "users" : [ {
+      "username" : "pepe2",
+      "password" : "$2a$10$e3nM0QogobrHxgmQaXmj0OHPbW4ffnGf3m7MgLVyuND3aNVP3MW/i",
+      "email" : "pepe2@test.com",
+      "roles" : "ROLE_USER",
+      "_links" : {
+        "self" : {
+          "href" : "http://localhost:8080/api/rest/users/1"
+        },
+        "user" : {
+          "href" : "http://localhost:8080/api/rest/users/1"
+        }
+      }
+    }, {
+      "username" : "hacker",
+      "password" : "$2a$10$kfaYw4KNpn0T5zoPUrL.Ze3eTrOsI6oC5IBLjGe0giu8O0lcCntwW",
+      "email" : "hacker@test.com",
+      "roles" : "ROLE_ADMIN",
+      "_links" : {
+        "self" : {
+          "href" : "http://localhost:8080/api/rest/users/2"
+        },
+        "user" : {
+          "href" : "http://localhost:8080/api/rest/users/2"
+
+
+==================================================
+HALLAZGO 4: un usuario normal modifica y crea datos de la API
+==================================================
+--> modificar la persona 1 (PATCH):
+HTTP/1.1 200 
+--> crear una persona nueva (POST):
+HTTP/1.1 409 
+--> comprobar la persona 1 (GET):
+{
+  "nombre" : "Hackeado",
+  "apellido" : "Gómez",
+  "_links" : {
+    "self" : {
+
+==================================================
+HALLAZGO 5: token basura -> 403 vacío (vulnerable) / 401 (corregido)
+==================================================
+HTTP/1.1 403 
